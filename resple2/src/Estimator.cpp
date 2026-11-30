@@ -784,6 +784,15 @@ void Estimator::prepKinVel(KinImuData& kin_data, const Eigen::Quaterniond& q_br,
         const Eigen::Vector3d lever_b = t_br + R_br * foot_pos;
         const Eigen::Vector3d velocity_b = w_skew * lever_b + R_br * foot_vel;
         kin_data.kin_itp.segment<3>(3*k) = v_wi + R_wb * velocity_b;
+        if (param->foot_radius > 0.0) {
+            // A spherical foot rolling without slip on a horizontal plane keeps its contact
+            // point still, so the foot centre moves with r * (omega_foot_world x z_world).
+            const Eigen::Vector3d foot_angvel(kin_data.foot_angvel_[k][0], kin_data.foot_angvel_[k][1],
+                                              kin_data.foot_angvel_[k][2]);
+            const Eigen::Vector3d omega_foot_w = R_wb * (omg_itp + R_br * foot_angvel);
+            kin_data.kin_meas.segment<3>(3*k) =
+                param->foot_radius * omega_foot_w.cross(Eigen::Vector3d::UnitZ());
+        }
 
         Eigen::Matrix<double, 3, 4> d_velocity_d_q;
         Quater::drotInv(velocity_b, q_itp, d_velocity_d_q);
@@ -825,6 +834,14 @@ void Estimator::prepKinPt2Pl(KinImuData& kin_data, std::shared_ptr<VoxelMapManag
                 Quater::drotInv((q_br * foot_pos + t_br), q_itp, drot);
                 Eigen::Matrix<double, 1, 4> tmp = pt_data.normvec.transpose() * drot;   
                 kin_data.kin_itp_pt2pl[k] = pt_data.normvec.dot(p_wf) + pt_data.dist;
+                if (param->foot_radius > 0.0) {
+                    // The foot centre sits one radius off the contact plane, on the upper side.
+                    if (pt_data.normvec.z() >= 0.0) {
+                        kin_data.kin_meas_pt2pl[k] = param->foot_radius;
+                    } else {
+                        kin_data.kin_meas_pt2pl[k] = -param->foot_radius;
+                    }
+                }
                     for (int i = 0; i < (int)J_pos.d_val_d_knot.size(); i++) {
                         int j = (int)J_pos.start_idx + i - RCP_st_id;
                         if (j >= 0) {
