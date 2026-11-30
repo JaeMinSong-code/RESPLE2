@@ -155,6 +155,8 @@ struct KinImuData {
     int64_t time_ns;
     double foot_pos_[4][3];
     double foot_vel_[4][3];
+    // Foot-frame angular velocity relative to the robot base, expressed in the base frame.
+    double foot_angvel_[4][3];
     bool contact_[4];
     Eigen::Matrix<double, 12, 24> H;
     Eigen::Matrix<double, 12, 1> kin_itp;    
@@ -667,6 +669,8 @@ struct Parameters {
     Eigen::Vector3d t_br;
     bool if_visual;
     double cov_kin_pt2pl = 1.0;
+    // Spherical foot radius [m]. 0 keeps the point-foot model (zero foot velocity, foot on plane).
+    double foot_radius = 0.0;
 
     Parameters() {}
 

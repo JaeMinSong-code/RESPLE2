@@ -734,6 +734,10 @@ private:
                 model_path = std::string(RESPLENU_SOURCE_DIR) + "/" + model_path;
             }
             param.cov_kin_pt2pl = CommonUtils::readParam<double>(nh, "cov_kin_pt2pl");
+            param.foot_radius = CommonUtils::readParam<double>(nh, "foot_radius", 0.0);
+            if (param.foot_radius < 0.0) {
+                throw std::invalid_argument("foot_radius must be non-negative.");
+            }
         }     
 #endif
     }
@@ -1155,7 +1159,8 @@ private:
             foot_angle[jname] = msg->joints.position[i];
             foot_angle_vel[jname] = msg->joints.velocity[i];
         }
-        kinematics->caculateFootPosVel(foot_angle, foot_angle_vel, kin_imu_meas.foot_pos_, kin_imu_meas.foot_vel_, pmodel, *pdata);  
+        kinematics->caculateFootPosVel(foot_angle, foot_angle_vel, kin_imu_meas.foot_pos_, kin_imu_meas.foot_vel_,
+                                        kin_imu_meas.foot_angvel_, pmodel, *pdata);  
         kin_handoff_.receive(meas_data.m_imu_buff, [&] {
             meas_data.kin_imu_int_buff.push_back(kin_imu_meas);
         });
@@ -1183,7 +1188,8 @@ private:
             foot_angle_vel[jname] = msg->motor_state[i].dq;
         }
 
-        kinematics->caculateFootPosVel(foot_angle, foot_angle_vel, kin_imu_meas.foot_pos_, kin_imu_meas.foot_vel_, pmodel, *pdata);  
+        kinematics->caculateFootPosVel(foot_angle, foot_angle_vel, kin_imu_meas.foot_pos_, kin_imu_meas.foot_vel_,
+                                        kin_imu_meas.foot_angvel_, pmodel, *pdata);  
 
         kin_handoff_.receive(meas_data.m_imu_buff, [&] {
             meas_data.kin_imu_int_buff.push_back(kin_imu_meas);

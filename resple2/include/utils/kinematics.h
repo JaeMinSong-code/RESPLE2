@@ -53,7 +53,8 @@ class Kinematics {
               4, ContactDetector(config.contact_force_threshold_down, config.contact_force_threshold_up))) {}
 
     void caculateFootPosVel(std::map<std::string, double>& foot_angle, std::map<std::string, double>& foot_angle_vel,
-                                double (&foot_pos)[4][3], double (&foot_vel)[4][3], pinocchio::Model& pmodel, pinocchio::Data& pdata);
+                                double (&foot_pos)[4][3], double (&foot_vel)[4][3], double (&foot_angvel)[4][3],
+                                pinocchio::Model& pmodel, pinocchio::Data& pdata);
 
     std::vector<ContactDetector> contacts_;
     std::map<std::string, int> map_foot_id;
@@ -76,7 +77,8 @@ class Kinematics {
 };
 
 inline void Kinematics::caculateFootPosVel(std::map<std::string, double>& foot_angle, std::map<std::string, double>& foot_angle_vel,
-                            double (&foot_pos)[4][3], double (&foot_vel)[4][3], pinocchio::Model& pmodel, pinocchio::Data& pdata) {
+                            double (&foot_pos)[4][3], double (&foot_vel)[4][3], double (&foot_angvel)[4][3],
+                            pinocchio::Model& pmodel, pinocchio::Data& pdata) {
     Eigen::VectorXd q = Eigen::VectorXd::Zero(pmodel.nq);
     Eigen::VectorXd v = Eigen::VectorXd::Zero(pmodel.nv);
 
@@ -89,16 +91,21 @@ inline void Kinematics::caculateFootPosVel(std::map<std::string, double>& foot_a
     pinocchio::updateFramePlacements(pmodel, pdata);
     Eigen::Matrix<double,3,4> foot_pos_mat;
     Eigen::Matrix<double,3,4> foot_vel_mat;
+    Eigen::Matrix<double,3,4> foot_angvel_mat;
     for (const auto& it : map_foot_id) {
         const std::string& foot_name = it.first;
         int idx = it.second;
         auto foot_id = pmodel.getFrameId(foot_name);
 
         foot_pos_mat.col(idx) = pdata.oMf[foot_id].translation();
-        foot_vel_mat.col(idx) = pinocchio::getFrameVelocity(pmodel, pdata, foot_id, pinocchio::LOCAL_WORLD_ALIGNED).linear();
+        const pinocchio::Motion foot_motion =
+            pinocchio::getFrameVelocity(pmodel, pdata, foot_id, pinocchio::LOCAL_WORLD_ALIGNED);
+        foot_vel_mat.col(idx) = foot_motion.linear();
+        foot_angvel_mat.col(idx) = foot_motion.angular();
     }
     for (int idx = 0; idx < 4; ++idx) {
         std::memcpy(&foot_pos[idx][0], foot_pos_mat.col(idx).data(), 3 * sizeof(double));
         std::memcpy(&foot_vel[idx][0], foot_vel_mat.col(idx).data(), 3 * sizeof(double));
+        std::memcpy(&foot_angvel[idx][0], foot_angvel_mat.col(idx).data(), 3 * sizeof(double));
     }
 }
