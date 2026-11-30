@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.22)
 project(resple2)
 
 set(_kinematics_default ON)
@@ -21,10 +21,17 @@ endif()
 set(ENV{RESPLE2_ENABLE_KINEMATICS} "${_kinematics_enabled}")
 message(STATUS "RESPLE2 kinematic support: ${_kinematics_enabled}")
 
-set(CMAKE_BUILD_TYPE "DEBUG")
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS} -std=c++17 -O3 -march=native -mno-avx -mno-avx2 -pthread -fopenmp -Wall -DEIGEN_INITIALIZE_MATRICES_BY_NAN")
-set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} ${OpenMP_CXX_FLAGS} -std=c++17 -O2 -g -march=native -mno-avx -mno-avx2  -pthread -fopenmp -Wall -DEIGEN_INITIALIZE_MATRICES_BY_NAN")
-set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} ${OpenMP_CXX_FLAGS} -std=c++17 -O3 -march=native -mno-avx -mno-avx2 -pthread -fopenmp -Wall -DEIGEN_INITIALIZE_MATRICES_BY_NAN")
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS} -std=c++17 -O3 -pthread -fopenmp -Wall -DEIGEN_INITIALIZE_MATRICES_BY_NAN")
+set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} ${OpenMP_CXX_FLAGS} -std=c++17 -O2 -g  -pthread -fopenmp -Wall -DEIGEN_INITIALIZE_MATRICES_BY_NAN")
+set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} ${OpenMP_CXX_FLAGS} -std=c++17 -O3 -pthread -fopenmp -Wall -DEIGEN_INITIALIZE_MATRICES_BY_NAN")
+
+# x86 SIMD 설정을 다른 CPU에 전달하지 않는다. 배포용 native CPU 최적화는 사용하지 않는다.
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+  add_compile_options(-mno-avx -mno-avx2)
+endif()
 
 set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake_modules/" ${CMAKE_MODULE_PATH})
 get_filename_component(RESPLENU_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
@@ -64,7 +71,9 @@ find_package(ament_index_cpp REQUIRED)
 if(RESPLE2_ENABLE_KINEMATICS)
   find_package(anymal_msgs REQUIRED)
   find_package(unitree_msgs REQUIRED)
-  find_package(pinocchio REQUIRED)
+  set(B2_DEPLOY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../b2_deploy_ws" CACHE PATH "B2 sources")
+  include("${B2_DEPLOY_ROOT}/cmake/B2Dependencies.cmake")
+  b2_use_pinocchio()
 endif()
 find_package(Boost REQUIRED COMPONENTS thread)
 find_package(SuiteSparse REQUIRED MODULE)
@@ -73,14 +82,6 @@ find_package(Ceres REQUIRED)
 include(FindOpenMP)
 include_directories(${OpenCV_INCLUDE_DIRS})
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
-
-ADD_DEFINITIONS(-DBOOST_MPL_LIMIT_LIST_SIZE=50)
-ADD_DEFINITIONS(-DBOOST_MPL_LIMIT_VECTOR_SIZE=50)
-ADD_DEFINITIONS(-DBOOST_VARIANT_LIMIT_TYPES=50)
-SET(CFLAGS_DEPENDENCIES)
-LIST(APPEND CFLAGS_DEPENDENCIES "-DBOOST_MPL_LIMIT_LIST_SIZE=50")
-LIST(APPEND CFLAGS_DEPENDENCIES "-DBOOST_MPL_LIMIT_VECTOR_SIZE=50")
-LIST(APPEND CFLAGS_DEPENDENCIES "-DBOOST_VARIANT_LIMIT_TYPES=50")
 
 link_directories(${PCL_LIBRARY_DIRS})
 add_definitions(${PCL_DEFINITIONS})
@@ -109,13 +110,10 @@ add_executable(RESPLE2
 target_compile_definitions(RESPLE2 PRIVATE
   RESPLE2_ENABLE_KINEMATICS=$<BOOL:${RESPLE2_ENABLE_KINEMATICS}>)
 if(RESPLE2_ENABLE_KINEMATICS)
-  target_include_directories(RESPLE2 PRIVATE ${pinocchio_INCLUDE_DIRS})
-  target_link_libraries(RESPLE2 ${pinocchio_LIBRARIES})
+  target_link_libraries(RESPLE2 pinocchio::pinocchio)
   ament_target_dependencies(RESPLE2 anymal_msgs unitree_msgs)
 endif()
 
-target_include_directories(Mapping PRIVATE /usr/local/include)
-target_include_directories(RESPLE2 PRIVATE /usr/local/include)
 ament_target_dependencies(${PROJECT_NAME} INTERFACE
   rclcpp
   std_msgs
@@ -163,7 +161,6 @@ add_executable(ibtc_online
     src/camera/ImgPreprocessing.cpp
     src/camera/pinhole_camera.cpp
     src/camera/equidistant_camera.cpp)
-target_include_directories(ibtc_online PRIVATE /usr/local/include)
 ament_target_dependencies(ibtc_online
   rclcpp
   std_msgs
@@ -184,13 +181,21 @@ target_link_libraries(ibtc_online
     ${OpenCV_LIBRARIES}
     ${CERES_LIBRARIES})
 
+# 설치 위치를 옮겨도 번들에 동봉한 Pinocchio를 먼저 찾는다.
+if(RESPLE2_ENABLE_KINEMATICS)
+  set_target_properties(RESPLE2 PROPERTIES
+    INSTALL_RPATH "$ORIGIN/..;${B2_NATIVE_PREFIX}/lib")
+  install(DIRECTORY "${B2_NATIVE_PREFIX}/lib/" DESTINATION lib
+    FILES_MATCHING PATTERN "libpinocchio*.so*")
+endif()
+
 install(TARGETS RESPLE2
   DESTINATION lib/${PROJECT_NAME})
 install(TARGETS Mapping
   DESTINATION lib/${PROJECT_NAME})
 install(TARGETS ibtc_online
   DESTINATION lib/${PROJECT_NAME})
-ament_export_dependencies(rclcpp yaml-cpp message_runtime livox_ros_driver livox_ros_driver2 livox_interfaces)
+ament_export_dependencies(rclcpp yaml-cpp livox_ros_driver livox_ros_driver2 livox_interfaces)
 if(RESPLE2_ENABLE_KINEMATICS)
   ament_export_dependencies(anymal_msgs unitree_msgs)
 endif()

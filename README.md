@@ -14,6 +14,22 @@ RESPLE2 is a recursive non-uniform B-spline state estimation framework supportin
 }
 ```
 
+### B2 workspace 빌드
+
+B2 fork는 `b2_deploy_ws`와 같은 `src` 아래에 둡니다.
+[공통 의존성 설치](../b2_deploy_ws/README.md) 후 다음 명령으로 빌드합니다.
+
+```bash
+cd ~/ros2_ws
+source /opt/ros/humble/setup.bash
+colcon build
+```
+
+Pinocchio 3.9.0은 형제 저장소의 원본 소스에서 공통 CMake가 빌드합니다.
+`pinocchio_DIR`이나 `LD_LIBRARY_PATH`를 수동으로 설정하지 않습니다.
+실기용 선택 빌드는 `b2_deploy_ws/scripts/b2/b2_build_real.sh`를 사용합니다.
+아래는 upstream 구성 참고이며 B2 통합 빌드는 위 공통 절차를 우선합니다.
+
 ### Dependencies
 
 RESPLE2 supports [ROS 2 Humble](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html) on Ubuntu 22.04 and [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html) on Ubuntu 24.04. Install the corresponding ROS 2 distribution, then source it and install the dependencies:

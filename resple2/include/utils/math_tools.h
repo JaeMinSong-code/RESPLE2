@@ -11,8 +11,13 @@ This file is subject to the terms and conditions outlined in the 'LICENSE' file,
 which is included as part of this source code package.
 */
 
+/**
+ * @file math_tools.h
+ * @brief 추정기에서 사용하는 quaternion·회전·행렬 연산을 제공한다.
+ * @version 0.0.1
+ * @update 2026-11-30: Boost 템플릿 한도를 의존 라이브러리의 CMake 설정과 일치시킨다.
+ */
 #pragma once
-#define BOOST_VARIANT_LIMIT_TYPES 50
 #include <boost/variant.hpp>
 
 #include <eigen3/Eigen/Geometry>
