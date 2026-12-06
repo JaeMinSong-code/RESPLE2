@@ -382,6 +382,12 @@ public:
                     est_msg.spline = spline_msg;
                     est_msg.if_full_window.data = (spline->numKnots() >= 4);
                     est_msg.runtime.data = 0;
+                    est_msg.stream_start_ns = spline->getKnotTimeNs(0);
+                    const Eigen::Quaterniond q = spline->getKnotOrt(spline->numKnots() - 1);
+                    est_msg.last_knot_orientation.w = q.w();
+                    est_msg.last_knot_orientation.x = q.x();
+                    est_msg.last_knot_orientation.y = q.y();
+                    est_msg.last_knot_orientation.z = q.z();
                     pub_est->publish(est_msg);
                     max_spl_knots = spline->numKnots();
                 }
